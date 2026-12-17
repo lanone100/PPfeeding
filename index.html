@@ -1,722 +1,465 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-TW" data-theme="light">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PP 下料計算 / Tính Liều Lượng PP</title>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700;900&family=Bebas+Neue&display=swap" rel="stylesheet">
-    <style>
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#eef2ff">
+<title>PP 下料計算 / Tính Liều Lượng PP</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 
-        :root {
-            --bg: #f0f2f5;
-            --card: #ffffff;
-            --border: #e0e4ea;
-            --accent: #1a6fff;
-            --pp-color: #1a6fff;
-            --rg-color: #8b5cf6;
-            --mb-color: #ff7c00;
-            --add-color: #00b87a;
-            --text-dark: #111827;
-            --text-mid: #4b5563;
-            --text-light: #9ca3af;
-            --shadow: 0 2px 12px rgba(0,0,0,0.08);
-        }
+:root{
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  --pp:#0a84ff; --rg:#bf5af2; --mb:#ff9f0a; --add:#30d158; --tot:#ff6b3d;
+  --radius:22px;
+}
+[data-theme="light"]{
+  --bg1:#e9efff; --bg2:#fdf2ff; --bg3:#eafff6;
+  --blob1:rgba(10,132,255,.35); --blob2:rgba(191,90,242,.30); --blob3:rgba(255,159,10,.28); --blob4:rgba(48,209,88,.25);
+  --glass:rgba(255,255,255,.55); --glass-strong:rgba(255,255,255,.75);
+  --stroke:rgba(255,255,255,.75); --hair:rgba(60,60,67,.12);
+  --text:#1c1c1e; --text2:#48484a; --text3:#8e8e93;
+  --field:rgba(255,255,255,.7); --seg:rgba(118,118,128,.12);
+  --shadow:0 10px 40px rgba(31,38,135,.12),0 2px 6px rgba(0,0,0,.04);
+}
+[data-theme="dark"]{
+  --bg1:#0b0d17; --bg2:#141028; --bg3:#07131a;
+  --blob1:rgba(10,132,255,.40); --blob2:rgba(191,90,242,.35); --blob3:rgba(255,159,10,.22); --blob4:rgba(48,209,88,.20);
+  --glass:rgba(30,30,40,.50); --glass-strong:rgba(44,44,56,.72);
+  --stroke:rgba(255,255,255,.10); --hair:rgba(255,255,255,.10);
+  --text:#f5f5f7; --text2:#d1d1d6; --text3:#8e8e93;
+  --field:rgba(255,255,255,.07); --seg:rgba(118,118,128,.24);
+  --shadow:0 10px 40px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.3);
+}
 
-        body {
-            font-family: 'Noto Sans TC', sans-serif;
-            background: var(--bg);
-            color: var(--text-dark);
-            min-height: 100vh;
-            padding: 20px 16px 60px;
-        }
+html,body{min-height:100%}
+body{
+  font-family:var(--font); color:var(--text);
+  background:linear-gradient(135deg,var(--bg1),var(--bg2) 50%,var(--bg3));
+  background-attachment:fixed;
+  -webkit-font-smoothing:antialiased;
+  padding:calc(14px + env(safe-area-inset-top)) 14px calc(40px + env(safe-area-inset-bottom));
+  transition:background .4s,color .3s;
+  font-size:16px; line-height:1.45;
+}
+/* floating color blobs */
+.blobs{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.blobs span{position:absolute;border-radius:50%;filter:blur(70px);animation:float 18s ease-in-out infinite}
+.blobs span:nth-child(1){width:360px;height:360px;background:var(--blob1);top:-80px;left:-80px}
+.blobs span:nth-child(2){width:320px;height:320px;background:var(--blob2);top:30%;right:-100px;animation-delay:-5s}
+.blobs span:nth-child(3){width:280px;height:280px;background:var(--blob3);bottom:-60px;left:20%;animation-delay:-10s}
+.blobs span:nth-child(4){width:240px;height:240px;background:var(--blob4);top:55%;left:-60px;animation-delay:-14s}
+@keyframes float{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(30px,-40px) scale(1.08)}}
 
-        .container { max-width: 520px; margin: 0 auto; }
+.wrap{max-width:560px;margin:0 auto}
 
-        /* ── Language switcher ── */
-        .lang-bar {
-            display: flex;
-            justify-content: center;
-            margin-bottom: 18px;
-        }
-        .lang-switcher {
-            display: flex;
-            background: #fff;
-            border: 2px solid var(--border);
-            border-radius: 8px;
-            overflow: hidden;
-            box-shadow: var(--shadow);
-        }
-        .lang-btn {
-            padding: 7px 16px;
-            font-family: 'DM Mono', monospace;
-            font-size: 0.75rem;
-            font-weight: 600;
-            letter-spacing: 0.06em;
-            color: var(--text-mid);
-            cursor: pointer;
-            border: none;
-            background: transparent;
-            transition: all 0.18s;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .lang-btn .flag { font-size: 1rem; }
-        .lang-btn.active {
-            background: var(--accent);
-            color: #fff;
-        }
-        .lang-btn:not(.active):hover { background: #f0f4ff; }
+/* glass */
+.glass{
+  background:var(--glass);
+  -webkit-backdrop-filter:blur(24px) saturate(180%);
+  backdrop-filter:blur(24px) saturate(180%);
+  border:1px solid var(--stroke);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+}
 
-        /* ── Header ── */
-        .header {
-            margin-bottom: 24px;
-            display: flex;
-            align-items: flex-end;
-            justify-content: space-between;
-        }
-        .header-tag {
-            font-family: 'DM Mono', monospace;
-            font-size: 0.68rem;
-            color: var(--accent);
-            letter-spacing: 0.18em;
-            text-transform: uppercase;
-            margin-bottom: 4px;
-        }
-        .header h1 { font-family: 'Bebas Neue', sans-serif; font-size: 2.6rem; letter-spacing: 0.04em; line-height: 1; color: var(--text-dark); }
-        .header-badge {
-            background: var(--accent);
-            color: #fff;
-            font-family: 'DM Mono', monospace;
-            font-size: 0.6rem;
-            letter-spacing: 0.12em;
-            padding: 5px 10px;
-            border-radius: 4px;
-            margin-bottom: 6px;
-            white-space: nowrap;
-        }
+/* top bar */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;padding:10px 12px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:42px;height:42px;border-radius:12px;flex-shrink:0;
+  background:linear-gradient(135deg,var(--pp),var(--rg));display:grid;place-items:center;
+  color:#fff;font-weight:800;font-size:15px;box-shadow:0 4px 14px rgba(10,132,255,.4)}
+.brand h1{font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.1;white-space:nowrap}
+.brand p{font-size:12px;color:var(--text3);font-weight:500}
+.tools{display:flex;gap:8px;align-items:center}
+.seg-mini{display:flex;background:var(--seg);border-radius:10px;padding:2px}
+.seg-mini button{border:0;background:transparent;color:var(--text2);font:600 13px var(--font);padding:6px 10px;border-radius:8px;cursor:pointer}
+.seg-mini button.on{background:var(--glass-strong);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.theme-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--stroke);background:var(--glass-strong);
+  cursor:pointer;font-size:18px;display:grid;place-items:center;transition:transform .3s}
+.theme-btn:active{transform:scale(.9) rotate(30deg)}
 
-        /* ── Card ── */
-        .card {
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            box-shadow: var(--shadow);
-            margin-bottom: 14px;
-            overflow: hidden;
-        }
-        .card-header {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 14px 20px;
-            border-bottom: 1px solid var(--border);
-            background: #f8fafc;
-        }
-        .card-num {
-            font-family: 'Bebas Neue', sans-serif;
-            font-size: 1.4rem;
-            color: var(--accent);
-            line-height: 1;
-        }
-        .card-title {
-            font-size: 0.88rem;
-            font-weight: 700;
-            letter-spacing: 0.03em;
-            color: var(--text-dark);
-        }
-        .card-body { padding: 20px; }
+/* layout */
+.grid{display:grid;gap:14px}
+.card{padding:18px}
+.card-h{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.step{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font:700 13px var(--mono);color:#fff;
+  background:linear-gradient(135deg,var(--pp),#5e5ce6)}
+.card-h h2{font-size:17px;font-weight:700;letter-spacing:-.01em}
 
-        /* ── Inputs ── */
-        .input-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
-            margin-bottom: 14px;
-        }
-        .input-group label {
-            display: block;
-            font-family: 'DM Mono', monospace;
-            font-size: 0.63rem;
-            font-weight: 600;
-            color: var(--text-mid);
-            letter-spacing: 0.04em;
-            text-transform: uppercase;
-            margin-bottom: 7px;
-            line-height: 1.3;
-        }
-        .label-dot {
-            display: inline-block;
-            width: 8px; height: 8px;
-            border-radius: 50%;
-            margin-right: 5px;
-            vertical-align: middle;
-            margin-top: -2px;
-        }
-        .input-wrap {
-            position: relative;
-            display: flex;
-            align-items: center;
-        }
-        .input-wrap input {
-            width: 100%;
-            background: #f8fafc;
-            border: 2px solid var(--border);
-            border-radius: 8px;
-            color: var(--text-dark);
-            font-family: 'DM Mono', monospace;
-            font-size: 1rem;
-            font-weight: 600;
-            padding: 11px 36px 11px 12px;
-            transition: border-color 0.2s, box-shadow 0.2s;
-            -moz-appearance: textfield;
-        }
-        .input-wrap input::-webkit-outer-spin-button,
-        .input-wrap input::-webkit-inner-spin-button { -webkit-appearance: none; }
-        .input-wrap input:focus { outline: none; border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px rgba(26,111,255,0.12); }
-        .input-wrap input.focus-rg:focus  { border-color: var(--rg-color);  box-shadow: 0 0 0 3px rgba(139,92,246,0.12); }
-        .input-wrap input.focus-mb:focus  { border-color: var(--mb-color);  box-shadow: 0 0 0 3px rgba(255,124,0,0.12);  }
-        .input-wrap input.focus-add:focus { border-color: var(--add-color); box-shadow: 0 0 0 3px rgba(0,184,122,0.12);  }
-        .input-wrap input::placeholder { color: var(--text-light); font-weight: 400; }
-        .input-unit {
-            position: absolute; right: 10px;
-            font-family: 'DM Mono', monospace;
-            font-size: 0.68rem; font-weight: 600;
-            color: var(--text-light); pointer-events: none;
-        }
+/* fields */
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field.full{grid-column:1/-1}
+.field label{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--text2);margin-bottom:6px}
+.dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.inp{position:relative}
+.inp input{
+  width:100%;font:700 20px var(--mono);color:var(--text);
+  background:var(--field);border:1.5px solid var(--hair);border-radius:14px;
+  padding:12px 44px 12px 14px;outline:none;transition:.2s;-moz-appearance:textfield;
+}
+.inp input::-webkit-outer-spin-button,.inp input::-webkit-inner-spin-button{-webkit-appearance:none}
+.inp input:focus{border-color:var(--c,var(--pp));box-shadow:0 0 0 4px color-mix(in srgb,var(--c,var(--pp)) 22%,transparent)}
+.inp input::placeholder{color:var(--text3);font-weight:500}
+.inp .u{position:absolute;right:14px;top:50%;transform:translateY(-50%);font:600 14px var(--mono);color:var(--text3);pointer-events:none}
 
-        /* ── Regrind notice ── */
-        .regrind-notice {
-            display: flex; align-items: center; gap: 8px;
-            background: #f5f3ff; border: 1.5px solid #ddd6fe;
-            border-radius: 8px; padding: 9px 13px;
-            margin-top: 4px; margin-bottom: 18px;
-        }
-        .regrind-notice-text {
-            font-size: 0.72rem; color: #6d28d9;
-            font-weight: 500; line-height: 1.4;
-        }
+.note{margin-top:12px;font-size:13px;color:var(--text2);background:color-mix(in srgb,var(--rg) 12%,transparent);
+  border:1px solid color-mix(in srgb,var(--rg) 30%,transparent);border-radius:12px;padding:9px 12px;display:flex;gap:8px}
+.warn{display:none;margin-top:10px;font-size:13px;font-weight:600;color:#ff453a;background:rgba(255,69,58,.12);
+  border:1px solid rgba(255,69,58,.35);border-radius:12px;padding:9px 12px}
+.warn.show{display:block}
 
-        /* ── Thick Ratio Bar ── */
-        .ratio-section {
-            background: linear-gradient(135deg, #eef3ff 0%, #f0f7ff 100%);
-            border: 2px solid #c7d8ff; border-radius: 12px;
-            padding: 18px 18px 16px;
-        }
-        .ratio-section-label {
-            font-family: 'DM Mono', monospace; font-size: 0.72rem;
-            font-weight: 600; color: var(--text-mid);
-            letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 14px;
-        }
-        .ratio-bar-track {
-            height: 48px; background: #dde4ee; border-radius: 10px;
-            display: flex; overflow: hidden; gap: 3px; margin-bottom: 14px;
-            box-shadow: inset 0 2px 4px rgba(0,0,0,0.08);
-        }
-        .bar-seg {
-            display: flex; align-items: center; justify-content: center;
-            min-width: 0; transition: flex 0.35s cubic-bezier(0.4,0,0.2,1);
-            overflow: hidden; position: relative;
-        }
-        .bar-seg:first-child { border-radius: 9px 0 0 9px; }
-        .bar-seg:last-child  { border-radius: 0 9px 9px 0; }
-        .bar-seg-label {
-            font-family: 'DM Mono', monospace; font-size: 0.7rem;
-            font-weight: 700; color: rgba(255,255,255,0.97);
-            white-space: nowrap; pointer-events: none;
-            text-shadow: 0 1px 3px rgba(0,0,0,0.3); letter-spacing: 0.03em;
-        }
-        #bar_pp  { background: linear-gradient(180deg, #3d8bff 0%, #1a6fff 100%); }
-        #bar_rg  { background: linear-gradient(180deg, #a78bfa 0%, #8b5cf6 100%); }
-        #bar_mb  { background: linear-gradient(180deg, #ff9a33 0%, #ff7c00 100%); }
-        #bar_add { background: linear-gradient(180deg, #2dd897 0%, #00b87a 100%); }
+/* ratio bar */
+.ratio{margin-top:16px}
+.ratio-t{font-size:13px;font-weight:600;color:var(--text3);margin-bottom:8px}
+.bar{height:44px;border-radius:14px;display:flex;overflow:hidden;gap:2px;background:var(--seg)}
+.bar div{display:flex;align-items:center;justify-content:center;transition:flex .45s cubic-bezier(.4,0,.2,1);min-width:0;overflow:hidden}
+.bar span{font:700 12px var(--mono);color:#fff;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+#b_pp{background:linear-gradient(180deg,#4aa3ff,var(--pp))}
+#b_rg{background:linear-gradient(180deg,#d68cff,var(--rg))}
+#b_mb{background:linear-gradient(180deg,#ffc04d,var(--mb))}
+#b_add{background:linear-gradient(180deg,#6fe88f,var(--add))}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pill{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;background:var(--glass-strong);
+  border:1px solid var(--stroke);font-size:13px;font-weight:600;color:var(--text2)}
+.pill b{font-family:var(--mono);color:var(--text)}
 
-        .ratio-pills { display: flex; gap: 7px; flex-wrap: wrap; }
-        .ratio-pill {
-            display: flex; align-items: center; gap: 6px;
-            background: #fff; border: 1.5px solid var(--border);
-            border-radius: 20px; padding: 5px 11px 5px 8px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-        }
-        .pill-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-        .pill-name { font-family: 'Noto Sans TC', sans-serif; font-size: 0.7rem; font-weight: 700; color: var(--text-mid); }
-        .pill-pct  { font-family: 'DM Mono', monospace; font-size: 0.84rem; font-weight: 700; color: var(--text-dark); }
+/* segmented control */
+.seg{display:flex;background:var(--seg);border-radius:12px;padding:3px;margin-bottom:14px}
+.seg button{flex:1;border:0;background:transparent;color:var(--text2);font:600 15px var(--font);padding:10px 6px;border-radius:10px;cursor:pointer;transition:.2s}
+.seg button.on{background:var(--glass-strong);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.12)}
 
-        /* ── Mode tabs ── */
-        .mode-tabs {
-            display: flex; background: #f0f2f5; border: 2px solid var(--border);
-            border-radius: 9px; overflow: hidden; margin-bottom: 16px;
-            padding: 3px; gap: 3px;
-        }
-        .mode-tab {
-            flex: 1; padding: 10px 8px; text-align: center;
-            font-family: 'Noto Sans TC', sans-serif; font-size: 0.78rem;
-            font-weight: 700; color: var(--text-mid); cursor: pointer;
-            border: none; background: transparent; transition: all 0.2s; border-radius: 6px;
-        }
-        .mode-tab.active { background: var(--accent); color: #fff; box-shadow: 0 2px 6px rgba(26,111,255,0.3); }
+/* hero total */
+.hero{padding:20px;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(10,132,255,.18),rgba(191,90,242,.14) 60%,rgba(255,107,61,.12));pointer-events:none}
+.hero-row{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.hero small{font-size:13px;font-weight:600;color:var(--text2)}
+.hero .big{font:800 44px var(--font);letter-spacing:-.03em;line-height:1;margin-top:4px;
+  background:linear-gradient(135deg,var(--pp),var(--rg));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .big em{font-style:normal;font-size:20px;margin-left:4px;color:var(--text3);-webkit-text-fill-color:var(--text3)}
+.hero .tag{font:700 12px var(--mono);padding:5px 10px;border-radius:8px;background:var(--glass-strong);color:var(--text2);border:1px solid var(--stroke)}
 
-        /* ── Results ── */
-        .result-card {
-            background: var(--card); border: 2px solid var(--accent);
-            border-radius: 12px; box-shadow: 0 4px 20px rgba(26,111,255,0.12); overflow: hidden;
-        }
-        .result-header {
-            background: var(--accent); padding: 13px 20px;
-            display: flex; align-items: center; gap: 10px;
-        }
-        .result-header-title { font-size: 0.85rem; font-weight: 700; color: #fff; letter-spacing: 0.05em; }
+/* result list */
+.res{list-style:none}
+.res li{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--hair)}
+.res li:last-child{border-bottom:0}
+.res .sw{width:6px;height:38px;border-radius:4px;flex-shrink:0}
+.res li.sub{padding-left:18px}
+.res li.sub .sw{height:28px;opacity:.75}
+.res .nm{flex:1;min-width:0}
+.res .nm div{font-size:16px;font-weight:700}
+.res li.sub .nm div{font-size:15px;font-weight:600;color:var(--text2)}
+.res .nm span{font:600 12px var(--mono);color:var(--text3)}
+.res .vl{text-align:right;font:800 24px var(--font);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.res li.sub .vl{font-size:20px;color:var(--text2)}
+.res .vl small{font:600 13px var(--mono);color:var(--text3);margin-left:3px}
+.res li.tot .nm div,.res li.tot .vl{color:var(--tot)}
+.res li.tot{border-top:1.5px solid var(--hair)}
 
-        .result-row {
-            display: flex; align-items: center; padding: 14px 20px;
-            border-bottom: 1px solid var(--border); transition: background 0.15s;
-        }
-        .result-row:hover { background: #fafbfd; }
-        .result-row:last-child { border-bottom: none; }
-        .result-row.sub-row { background: #faf8ff; padding-left: 28px; }
-        .result-row.sub-row:hover { background: #f3f0ff; }
-        .result-row.total { background: #fffcf0; border-top: 2px solid #ffe4a0; }
-        .result-row.total:hover { background: #fff8e0; }
+/* table */
+.tbl-wrap{overflow-x:auto;border-radius:14px;border:1px solid var(--hair)}
+table{width:100%;border-collapse:collapse;font-size:15px;min-width:320px}
+th,td{padding:10px 12px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:13px;font-weight:700;color:var(--text3);background:var(--seg)}
+tbody tr+tr td{border-top:1px solid var(--hair)}
+td.n{font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
+tfoot td{font-weight:800;border-top:1.5px solid var(--hair);color:var(--tot)}
+.chip{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle}
 
-        .result-color-swatch      { width: 10px; height: 46px; border-radius: 5px; margin-right: 16px; flex-shrink: 0; }
-        .result-color-swatch.thin { width: 6px; height: 36px; border-radius: 3px; margin-right: 12px; opacity: 0.75; }
-        .result-info { flex: 1; }
-        .result-name     { font-size: 0.92rem; font-weight: 700; color: var(--text-dark); margin-bottom: 5px; }
-        .result-name.sub { font-size: 0.82rem; font-weight: 600; color: var(--text-mid); }
-        .result-pct-badge {
-            display: inline-block; background: var(--bg);
-            border: 1.5px solid var(--border); border-radius: 5px;
-            font-family: 'DM Mono', monospace; font-size: 0.68rem;
-            font-weight: 600; color: var(--text-mid); padding: 2px 7px;
-        }
-        .result-value { text-align: right; }
-        .result-num           { font-family: 'Bebas Neue', sans-serif; font-size: 2.3rem; line-height: 1; color: var(--text-dark); letter-spacing: 0.03em; }
-        .result-num.sub       { font-size: 1.7rem; color: var(--text-mid); }
-        .result-num.total-num { color: #b45309; font-size: 2.5rem; }
-        .result-unit-label    { font-family: 'DM Mono', monospace; font-size: 0.7rem; font-weight: 600; color: var(--text-light); margin-top: 3px; text-align: right; }
+/* formulas */
+.fx{display:grid;gap:8px}
+.fx div{background:var(--field);border:1px solid var(--hair);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--text2)}
+.fx code{font-family:var(--mono);font-size:14px;font-weight:600;color:var(--text);display:block;margin-top:2px;word-break:break-word}
+.fx .eg{font-size:13px;color:var(--text3);margin-top:4px;font-family:var(--mono)}
 
-        .footer { text-align: center; font-family: 'DM Mono', monospace; font-size: 0.63rem; color: var(--text-light); margin-top: 24px; letter-spacing: 0.1em; }
+.btn-row{display:flex;gap:8px;margin-top:12px}
+.btn{flex:1;border:0;border-radius:12px;padding:11px;font:600 15px var(--font);cursor:pointer;color:#fff;background:var(--pp);transition:.15s}
+.btn.gray{background:var(--seg);color:var(--text)}
+.btn:active{transform:scale(.97)}
 
-        @keyframes fadeUp {
-            from { opacity: 0; transform: translateY(10px); }
-            to   { opacity: 1; transform: translateY(0); }
-        }
-        .card, .result-card { animation: fadeUp 0.4s ease both; }
-        .card:nth-child(2) { animation-delay: 0.06s; }
-        .card:nth-child(3) { animation-delay: 0.12s; }
-        .result-card { animation-delay: 0.18s; }
-    </style>
+.foot{text-align:center;font:600 11px var(--mono);color:var(--text3);margin-top:18px;letter-spacing:.08em}
+
+/* entrance */
+.anim{animation:up .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* small phones */
+@media (max-width:380px){
+  .brand h1{font-size:18px}
+  .hero .big{font-size:38px}
+  .res .vl{font-size:21px}
+}
+/* PC: landscape two-column */
+@media (min-width:960px){
+  body{padding:28px 32px 48px}
+  .wrap{max-width:1240px}
+  .grid.main{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}
+  .col{display:grid;gap:14px}
+  .col.right{position:sticky;top:20px}
+  .duo{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{padding:22px}
+  .hero .big{font-size:54px}
+}
+@media (min-width:960px) and (max-width:1120px){ .duo{grid-template-columns:1fr} }
+@media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important} }
+</style>
 </head>
 <body>
-<div class="container">
+<div class="blobs"><span></span><span></span><span></span><span></span></div>
 
-    <!-- Language Bar -->
-    <div class="lang-bar">
-        <div class="lang-switcher">
-            <button class="lang-btn active" id="btn_zh" onclick="setLang('zh')">
-                <span class="flag">🇹🇼</span> 繁中
-            </button>
-            <button class="lang-btn" id="btn_vi" onclick="setLang('vi')">
-                <span class="flag">🇻🇳</span> Tiếng Việt
-            </button>
+<div class="wrap">
+  <!-- Top bar -->
+  <header class="topbar glass anim">
+    <div class="brand">
+      <div class="logo">PP</div>
+      <div>
+        <h1 id="t_title">PP 下料計算</h1>
+        <p id="t_sub">押出／成型配料計算器</p>
+      </div>
+    </div>
+    <div class="tools">
+      <div class="seg-mini">
+        <button id="l_zh" class="on" onclick="setLang('zh')">繁中</button>
+        <button id="l_vi" onclick="setLang('vi')">VI</button>
+      </div>
+      <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" aria-label="切換深淺色">🌙</button>
+    </div>
+  </header>
+
+  <div class="grid main">
+    <!-- LEFT: inputs -->
+    <div class="col left grid">
+      <section class="card glass anim" style="animation-delay:.05s">
+        <div class="card-h"><div class="step">1</div><h2 id="t_c1">配方比例設定</h2></div>
+        <div class="fields">
+          <div class="field">
+            <label><span class="dot" style="background:var(--mb)"></span><span id="t_mb">色母</span></label>
+            <div class="inp" style="--c:var(--mb)"><input type="number" id="mb" value="2" step="0.1" min="0" max="100" inputmode="decimal"><span class="u">%</span></div>
+          </div>
+          <div class="field">
+            <label><span class="dot" style="background:var(--add)"></span><span id="t_add">添加劑</span></label>
+            <div class="inp" style="--c:var(--add)"><input type="number" id="add" value="0" step="0.1" min="0" max="100" inputmode="decimal"><span class="u">%</span></div>
+          </div>
+          <div class="field full">
+            <label><span class="dot" style="background:var(--rg)"></span><span id="t_rg">粉碎料（佔總料 %）</span></label>
+            <div class="inp" style="--c:var(--rg)"><input type="number" id="rg" value="0" step="0.5" min="0" max="100" inputmode="decimal"><span class="u">%</span></div>
+          </div>
         </div>
+        <div class="note">♻️ <span id="t_note">粉碎料以「總料」為基準計算；PP 新料 = PP 主料 − 粉碎料。</span></div>
+        <div class="warn" id="warn"></div>
+
+        <div class="ratio">
+          <div class="ratio-t" id="t_ratio">配方比例分佈</div>
+          <div class="bar">
+            <div id="b_pp"><span></span></div><div id="b_rg"><span></span></div>
+            <div id="b_mb"><span></span></div><div id="b_add"><span></span></div>
+          </div>
+          <div class="pills">
+            <div class="pill"><span class="dot" style="background:var(--pp)"></span><span id="p_pp">PP 新料</span><b id="lg_pp">—</b></div>
+            <div class="pill"><span class="dot" style="background:var(--rg)"></span><span id="p_rg">粉碎料</span><b id="lg_rg">—</b></div>
+            <div class="pill"><span class="dot" style="background:var(--mb)"></span><span id="p_mb">色母</span><b id="lg_mb">—</b></div>
+            <div class="pill"><span class="dot" style="background:var(--add)"></span><span id="p_add">添加劑</span><b id="lg_add">—</b></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card glass anim" style="animation-delay:.1s">
+        <div class="card-h"><div class="step">2</div><h2 id="t_c2">下料計算（二選一）</h2></div>
+        <div class="seg">
+          <button id="m_total" class="on" onclick="setMode('total')"><span id="t_ma">A · 輸入總產量</span></button>
+          <button id="m_main" onclick="setMode('main')"><span id="t_mb2">B · 輸入主料重</span></button>
+        </div>
+        <div class="field" id="f_total">
+          <label id="t_tl">預計總產量</label>
+          <div class="inp"><input type="number" id="total" placeholder="例：500" inputmode="decimal" min="0"><span class="u">kg</span></div>
+        </div>
+        <div class="field" id="f_main" style="display:none">
+          <label id="t_ml">PP 主料總重（新料＋粉碎料）</label>
+          <div class="inp"><input type="number" id="main" placeholder="例：25" inputmode="decimal" min="0"><span class="u">kg</span></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn gray" onclick="quick(25)">25 kg</button>
+          <button class="btn gray" onclick="quick(100)">100 kg</button>
+          <button class="btn gray" onclick="quick(500)">500 kg</button>
+          <button class="btn" onclick="resetAll()" id="t_reset">清除</button>
+        </div>
+      </section>
     </div>
 
-    <!-- Header -->
-    <div class="header">
-        <div class="header-left">
-            <div class="header-tag" id="txt_subtitle">Polypropylene Extrusion</div>
-            <h1><span id="txt_title_1">PP下料</span><span id="txt_title_2" style="color:var(--accent)">計算</span></h1>
+    <!-- RIGHT: results -->
+    <div class="col right grid">
+      <section class="hero glass anim" style="animation-delay:.15s">
+        <div class="hero-row">
+          <div>
+            <small id="t_hero">總重 Total</small>
+            <div class="big" id="h_total">—<em>kg</em></div>
+          </div>
+          <div class="tag" id="h_tag">100 %</div>
         </div>
-        <div class="header-badge">DOSING v3.0</div>
+      </section>
+
+      <div class="duo">
+        <section class="card glass anim" style="animation-delay:.2s">
+          <div class="card-h"><div class="step">3</div><h2 id="t_c3">配料清單</h2></div>
+          <ul class="res">
+            <li><div class="sw" style="background:var(--pp)"></div><div class="nm"><div id="r_ppt">PP 主料（合計）</div><span id="pc_ppt"></span></div><div class="vl" id="v_ppt">—</div></li>
+            <li class="sub"><div class="sw" style="background:var(--pp)"></div><div class="nm"><div id="r_ppn">↳ PP 新料</div><span id="pc_ppn"></span></div><div class="vl" id="v_ppn">—</div></li>
+            <li class="sub"><div class="sw" style="background:var(--rg)"></div><div class="nm"><div id="r_rg">↳ 粉碎料</div><span id="pc_rg"></span></div><div class="vl" id="v_rg">—</div></li>
+            <li><div class="sw" style="background:var(--mb)"></div><div class="nm"><div id="r_mb">色母</div><span id="pc_mb"></span></div><div class="vl" id="v_mb">—</div></li>
+            <li><div class="sw" style="background:var(--add)"></div><div class="nm"><div id="r_add">添加劑</div><span id="pc_add"></span></div><div class="vl" id="v_add">—</div></li>
+            <li class="tot"><div class="sw" style="background:var(--tot)"></div><div class="nm"><div id="r_tot">總重</div><span>100.0 %</span></div><div class="vl" id="v_tot">—</div></li>
+          </ul>
+        </section>
+
+        <section class="card glass anim" style="animation-delay:.25s">
+          <div class="card-h"><div class="step">4</div><h2 id="t_c4">簡易配料表</h2></div>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th id="th1">原料</th><th id="th2">比例</th><th id="th3">重量 (kg)</th></tr></thead>
+              <tbody id="tb"></tbody>
+              <tfoot><tr><td id="tf1">合計</td><td class="n" id="tf2">100.0%</td><td class="n" id="tf3">—</td></tr></tfoot>
+            </table>
+          </div>
+          <div class="btn-row"><button class="btn" onclick="copyTable()" id="t_copy">複製配料表</button></div>
+        </section>
+      </div>
+
+      <section class="card glass anim" style="animation-delay:.3s">
+        <div class="card-h"><div class="step">ƒ</div><h2 id="t_c5">計算公式</h2></div>
+        <div class="fx" id="fx"></div>
+      </section>
     </div>
+  </div>
 
-    <!-- Card 1: Formula -->
-    <div class="card">
-        <div class="card-header">
-            <span class="card-num">01</span>
-            <span class="card-title" id="txt_card1_title">配方比例設定</span>
-        </div>
-        <div class="card-body">
-            <div class="input-row">
-                <div class="input-group">
-                    <label><span class="label-dot" style="background:var(--mb-color)"></span><span id="txt_mb_label">色母 Color MB</span></label>
-                    <div class="input-wrap">
-                        <input type="number" id="mb_ratio" value="2.0" step="0.1" min="0" max="100" class="focus-mb" oninput="calculate()">
-                        <span class="input-unit">%</span>
-                    </div>
-                </div>
-                <div class="input-group">
-                    <label><span class="label-dot" style="background:var(--add-color)"></span><span id="txt_add_label">添加劑 Additive</span></label>
-                    <div class="input-wrap">
-                        <input type="number" id="add_ratio" value="0.0" step="0.1" min="0" max="100" class="focus-add" oninput="calculate()">
-                        <span class="input-unit">%</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="input-row" style="margin-bottom:8px;">
-                <div class="input-group" style="grid-column: 1 / -1;">
-                    <label><span class="label-dot" style="background:var(--rg-color)"></span><span id="txt_rg_label">粉碎料 Regrind（佔總料 %）</span></label>
-                    <div class="input-wrap">
-                        <input type="number" id="rg_ratio" value="0.0" step="0.5" min="0" max="100" class="focus-rg" oninput="calculate()">
-                        <span class="input-unit">%</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="regrind-notice">
-                <span style="font-size:0.9rem">♻️</span>
-                <span class="regrind-notice-text" id="txt_rg_notice">粉碎料佔 PP 主料比例，新 PP = 主料總重 − 粉碎料重量</span>
-            </div>
-
-            <div class="ratio-section">
-                <div class="ratio-section-label" id="txt_ratio_label">配方比例分佈</div>
-                <div class="ratio-bar-track">
-                    <div class="bar-seg" id="bar_pp" ><span class="bar-seg-label" id="bar_pp_lbl" >PP 新料</span></div>
-                    <div class="bar-seg" id="bar_rg" ><span class="bar-seg-label" id="bar_rg_lbl" ></span></div>
-                    <div class="bar-seg" id="bar_mb" ><span class="bar-seg-label" id="bar_mb_lbl" ></span></div>
-                    <div class="bar-seg" id="bar_add"><span class="bar-seg-label" id="bar_add_lbl"></span></div>
-                </div>
-                <div class="ratio-pills">
-                    <div class="ratio-pill">
-                        <div class="pill-dot" style="background:var(--pp-color)"></div>
-                        <span class="pill-name" id="txt_pill_pp">PP 新料</span>
-                        <span class="pill-pct" id="leg_pp">98.0%</span>
-                    </div>
-                    <div class="ratio-pill">
-                        <div class="pill-dot" style="background:var(--rg-color)"></div>
-                        <span class="pill-name" id="txt_pill_rg">粉碎料</span>
-                        <span class="pill-pct" id="leg_rg">0.0%</span>
-                    </div>
-                    <div class="ratio-pill">
-                        <div class="pill-dot" style="background:var(--mb-color)"></div>
-                        <span class="pill-name" id="txt_pill_mb">色母</span>
-                        <span class="pill-pct" id="leg_mb">2.0%</span>
-                    </div>
-                    <div class="ratio-pill">
-                        <div class="pill-dot" style="background:var(--add-color)"></div>
-                        <span class="pill-name" id="txt_pill_add">添加劑</span>
-                        <span class="pill-pct" id="leg_add">0.0%</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Card 2: Dosing -->
-    <div class="card">
-        <div class="card-header">
-            <span class="card-num">02</span>
-            <span class="card-title" id="txt_card2_title">下料計算（二選一）</span>
-        </div>
-        <div class="card-body">
-            <div class="mode-tabs">
-                <button class="mode-tab active" id="tab_total" onclick="switchMode('total')"><span id="txt_tab_a">模式 A · 輸入總產量</span></button>
-                <button class="mode-tab" id="tab_main"  onclick="switchMode('main')"><span id="txt_tab_b">模式 B · 輸入主料重</span></button>
-            </div>
-            <div id="input_total">
-                <div class="input-group">
-                    <label id="txt_total_label">預計總產量 Total Output</label>
-                    <div class="input-wrap">
-                        <input type="number" id="total_weight" placeholder="500" oninput="calculate('total')">
-                        <span class="input-unit">kg</span>
-                    </div>
-                </div>
-            </div>
-            <div id="input_main" style="display:none">
-                <div class="input-group">
-                    <label id="txt_main_label">PP 主料總重（新料＋粉碎料）</label>
-                    <div class="input-wrap">
-                        <input type="number" id="main_weight" placeholder="25" oninput="calculate('main')">
-                        <span class="input-unit">kg</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Results -->
-    <div class="result-card">
-        <div class="result-header">
-            <span style="font-size:1rem">📋</span>
-            <span class="result-header-title" id="txt_bom_title">配料清單 · BILL OF MATERIALS</span>
-        </div>
-
-        <div class="result-row">
-            <div class="result-color-swatch" style="background:var(--pp-color)"></div>
-            <div class="result-info">
-                <div class="result-name" id="txt_res_pp_total">PP 主料（合計）</div>
-                <span class="result-pct-badge" id="pp_total_pct">98.0 %</span>
-            </div>
-            <div class="result-value">
-                <div class="result-num" id="pp_total_val">—</div>
-                <div class="result-unit-label" id="pp_total_unit">kg</div>
-            </div>
-        </div>
-
-        <div class="result-row sub-row">
-            <div class="result-color-swatch thin" style="background:var(--pp-color)"></div>
-            <div class="result-info">
-                <div class="result-name sub" id="txt_res_pp_new">↳ PP 新料 Virgin</div>
-                <span class="result-pct-badge" id="pp_new_pct">98.0 %</span>
-            </div>
-            <div class="result-value">
-                <div class="result-num sub" id="pp_new_val">—</div>
-                <div class="result-unit-label" id="pp_new_unit">kg</div>
-            </div>
-        </div>
-
-        <div class="result-row sub-row">
-            <div class="result-color-swatch thin" style="background:var(--rg-color)"></div>
-            <div class="result-info">
-                <div class="result-name sub" id="txt_res_rg">↳ 粉碎料 Regrind</div>
-                <span class="result-pct-badge" id="rg_pct">0.0 %</span>
-            </div>
-            <div class="result-value">
-                <div class="result-num sub" id="rg_val">—</div>
-                <div class="result-unit-label" id="rg_unit">kg</div>
-            </div>
-        </div>
-
-        <div class="result-row">
-            <div class="result-color-swatch" style="background:var(--mb-color)"></div>
-            <div class="result-info">
-                <div class="result-name" id="txt_res_mb">色母 Color MB</div>
-                <span class="result-pct-badge" id="mb_pct">2.0 %</span>
-            </div>
-            <div class="result-value">
-                <div class="result-num" id="mb_val">—</div>
-                <div class="result-unit-label" id="mb_unit">kg</div>
-            </div>
-        </div>
-
-        <div class="result-row">
-            <div class="result-color-swatch" style="background:var(--add-color)"></div>
-            <div class="result-info">
-                <div class="result-name" id="txt_res_add">添加劑 Additive</div>
-                <span class="result-pct-badge" id="add_pct">0.0 %</span>
-            </div>
-            <div class="result-value">
-                <div class="result-num" id="add_val">—</div>
-                <div class="result-unit-label" id="add_unit">kg</div>
-            </div>
-        </div>
-
-        <div class="result-row total">
-            <div class="result-color-swatch" style="background:#b45309"></div>
-            <div class="result-info">
-                <div class="result-name" style="color:#b45309; font-size:1rem;" id="txt_res_total">總重 Total</div>
-                <span class="result-pct-badge">100.0 %</span>
-            </div>
-            <div class="result-value">
-                <div class="result-num total-num" id="total_val">—</div>
-                <div class="result-unit-label">kg</div>
-            </div>
-        </div>
-    </div>
-
-    <div class="footer" id="txt_footer">PP EXTRUSION DOSING CALCULATOR · v3.0 · WITH REGRIND</div>
+  <div class="foot">PP DOSING CALCULATOR · v4.0 · GLASS UI</div>
 </div>
 
 <script>
-/* ═══════════════════════════════════════
-   LANGUAGE STRINGS
-═══════════════════════════════════════ */
-const LANG = {
-    zh: {
-        subtitle:      'Polypropylene Extrusion',
-        title_1:       'PP下料',
-        title_2:       '計算',
-        card1_title:   '配方比例設定',
-        mb_label:      '色母 Color MB',
-        add_label:     '添加劑 Additive',
-        rg_label:      '粉碎料 Regrind（佔總料 %）',
-        rg_notice:     '粉碎料佔 PP 主料比例，新 PP = 主料總重 − 粉碎料重量',
-        ratio_label:   '配方比例分佈',
-        pill_pp:       'PP 新料',
-        pill_rg:       '粉碎料',
-        pill_mb:       '色母',
-        pill_add:      '添加劑',
-        card2_title:   '下料計算（二選一）',
-        tab_a:         '模式 A · 輸入總產量',
-        tab_b:         '模式 B · 輸入主料重',
-        total_label:   '預計總產量 Total Output',
-        main_label:    'PP 主料總重（新料＋粉碎料）',
-        bom_title:     '配料清單 · BILL OF MATERIALS',
-        res_pp_total:  'PP 主料（合計）',
-        res_pp_new:    '↳ PP 新料 Virgin',
-        res_rg:        '↳ 粉碎料 Regrind',
-        res_mb:        '色母 Color MB',
-        res_add:       '添加劑 Additive',
-        res_total:     '總重 Total',
-        bar_pp:        '新料',
-        bar_rg:        '粉碎',
-        bar_mb:        'MB',
-        bar_add:       'ADD',
-        footer:        'PP EXTRUSION DOSING CALCULATOR · v3.0 · WITH REGRIND',
-    },
-    vi: {
-        subtitle:      'Máy Đùn Polypropylene',
-        title_1:       'PP Tính ',
-        title_2:       'Liều Lượng',
-        card1_title:   'Cài Đặt Tỷ Lệ Công Thức',
-        mb_label:      'Hạt màu Color MB',
-        add_label:     'Phụ gia Additive',
-        rg_label:      'Phế liệu nghiền Regrind (% tổng)',
-        rg_notice:     'Phế liệu nghiền chiếm tỷ lệ trong PP chính. PP mới = Tổng PP − Phế liệu nghiền',
-        ratio_label:   'Phân Bố Tỷ Lệ Công Thức',
-        pill_pp:       'PP Mới',
-        pill_rg:       'Phế liệu',
-        pill_mb:       'Hạt màu',
-        pill_add:      'Phụ gia',
-        card2_title:   'Tính Liều Lượng (Chọn 1 trong 2)',
-        tab_a:         'Chế độ A · Tổng sản lượng',
-        tab_b:         'Chế độ B · Khối lượng PP chính',
-        total_label:   'Tổng Sản Lượng Dự Kiến',
-        main_label:    'Tổng PP Chính (Mới + Phế liệu)',
-        bom_title:     'DANH SÁCH NGUYÊN LIỆU · BOM',
-        res_pp_total:  'PP Chính (Tổng cộng)',
-        res_pp_new:    '↳ PP Nguyên sinh Virgin',
-        res_rg:        '↳ Phế liệu nghiền Regrind',
-        res_mb:        'Hạt màu Color MB',
-        res_add:       'Phụ gia Additive',
-        res_total:     'Tổng Khối Lượng',
-        bar_pp:        'PP mới',
-        bar_rg:        'Phế liệu',
-        bar_mb:        'MB',
-        bar_add:       'PG',
-        footer:        'MÁY TÍNH LIỀU LƯỢNG ĐÙN PP · v3.0 · CÓ PHẾ LIỆU NGHIỀN',
-    }
+const LANG={
+ zh:{title:'PP 下料計算',sub:'押出／成型配料計算器',c1:'配方比例設定',mb:'色母',add:'添加劑',rg:'粉碎料（佔總料 %）',
+  note:'粉碎料以「總料」為基準計算；PP 新料 = PP 主料 − 粉碎料。',ratio:'配方比例分佈',
+  pp_new:'PP 新料',rg_s:'粉碎料',c2:'下料計算（二選一）',ma:'A · 輸入總產量',mb2:'B · 輸入主料重',
+  tl:'預計總產量',ml:'PP 主料總重（新料＋粉碎料）',reset:'清除',hero:'總重 Total',c3:'配料清單',
+  ppt:'PP 主料（合計）',ppn:'↳ PP 新料',rgr:'↳ 粉碎料',tot:'總重',c4:'簡易配料表',th:['原料','比例','重量 (kg)'],sum:'合計',
+  copy:'複製配料表',copied:'已複製 ✓',c5:'計算公式',ph1:'例：500',ph2:'例：25',
+  warn1:'⚠️ 色母＋添加劑超過 100%，請確認比例。',warn2:'⚠️ 粉碎料比例超過 PP 主料比例，已自動限制為 ',
+  fx:[['PP 主料比例','PP主料% = 100 − 色母% − 添加劑%'],['PP 新料比例','新料% = PP主料% − 粉碎料%'],
+      ['模式 A（已知總產量）','各原料重 = 總產量 × 該原料%'],['模式 B（已知主料重）','總產量 = 主料重 ÷ PP主料%']]},
+ vi:{title:'Tính Liều Lượng PP',sub:'Máy tính phối liệu đùn / ép',c1:'Tỷ lệ công thức',mb:'Hạt màu',add:'Phụ gia',rg:'Phế liệu nghiền (% tổng)',
+  note:'Phế liệu nghiền tính theo tổng lượng; PP mới = PP chính − Phế liệu.',ratio:'Phân bố tỷ lệ',
+  pp_new:'PP mới',rg_s:'Phế liệu',c2:'Tính liều lượng (chọn 1)',ma:'A · Tổng sản lượng',mb2:'B · KL PP chính',
+  tl:'Tổng sản lượng dự kiến',ml:'Tổng PP chính (Mới + Phế liệu)',reset:'Xoá',hero:'Tổng khối lượng',c3:'Danh sách nguyên liệu',
+  ppt:'PP chính (Tổng)',ppn:'↳ PP nguyên sinh',rgr:'↳ Phế liệu nghiền',tot:'Tổng',c4:'Bảng phối liệu',th:['Nguyên liệu','Tỷ lệ','KL (kg)'],sum:'Tổng',
+  copy:'Sao chép bảng',copied:'Đã sao chép ✓',c5:'Công thức',ph1:'VD: 500',ph2:'VD: 25',
+  warn1:'⚠️ Hạt màu + Phụ gia vượt 100%, vui lòng kiểm tra.',warn2:'⚠️ Phế liệu vượt tỷ lệ PP chính, đã giới hạn ở ',
+  fx:[['Tỷ lệ PP chính','PP chính% = 100 − Hạt màu% − Phụ gia%'],['Tỷ lệ PP mới','PP mới% = PP chính% − Phế liệu%'],
+      ['Chế độ A (biết tổng)','KL từng loại = Tổng × Tỷ lệ%'],['Chế độ B (biết PP chính)','Tổng = KL PP chính ÷ PP chính%']]}
 };
+let lang='zh', mode='total', last=null;
+const $=id=>document.getElementById(id);
+const set=(id,v)=>{const e=$(id);if(e)e.textContent=v};
 
-let currentLang = 'zh';
-let activeMode  = 'total';
+/* theme */
+function applyTheme(t){
+  document.documentElement.dataset.theme=t;
+  $('themeBtn').textContent=t==='dark'?'☀️':'🌙';
+  document.querySelector('meta[name=theme-color]').content=t==='dark'?'#0b0d17':'#eef2ff';
+}
+function toggleTheme(){
+  const t=document.documentElement.dataset.theme==='dark'?'light':'dark';
+  applyTheme(t); try{localStorage.setItem('pp_theme',t)}catch(e){}
+}
+(function(){let t=null;try{t=localStorage.getItem('pp_theme')}catch(e){}
+  if(!t)t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';applyTheme(t)})();
 
-function setLang(lang) {
-    currentLang = lang;
-    const L = LANG[lang];
-    document.getElementById('btn_zh').classList.toggle('active', lang === 'zh');
-    document.getElementById('btn_vi').classList.toggle('active', lang === 'vi');
-    document.documentElement.lang = lang === 'zh' ? 'zh-TW' : 'vi';
-
-    const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-    set('txt_subtitle',    L.subtitle);
-    set('txt_title_1',     L.title_1);
-    set('txt_title_2',     L.title_2);
-    set('txt_card1_title', L.card1_title);
-    set('txt_mb_label',    L.mb_label);
-    set('txt_add_label',   L.add_label);
-    set('txt_rg_label',    L.rg_label);
-    set('txt_rg_notice',   L.rg_notice);
-    set('txt_ratio_label', L.ratio_label);
-    set('txt_pill_pp',     L.pill_pp);
-    set('txt_pill_rg',     L.pill_rg);
-    set('txt_pill_mb',     L.pill_mb);
-    set('txt_pill_add',    L.pill_add);
-    set('txt_card2_title', L.card2_title);
-    set('txt_tab_a',       L.tab_a);
-    set('txt_tab_b',       L.tab_b);
-    set('txt_total_label', L.total_label);
-    set('txt_main_label',  L.main_label);
-    set('txt_bom_title',   L.bom_title);
-    set('txt_res_pp_total',L.res_pp_total);
-    set('txt_res_pp_new',  L.res_pp_new);
-    set('txt_res_rg',      L.res_rg);
-    set('txt_res_mb',      L.res_mb);
-    set('txt_res_add',     L.res_add);
-    set('txt_res_total',   L.res_total);
-    set('txt_footer',      L.footer);
-
-    calculate(); // re-run to refresh bar labels
+/* language */
+function setLang(l){
+  lang=l; const L=LANG[l];
+  $('l_zh').classList.toggle('on',l==='zh'); $('l_vi').classList.toggle('on',l==='vi');
+  document.documentElement.lang=l==='zh'?'zh-TW':'vi';
+  set('t_title',L.title);set('t_sub',L.sub);set('t_c1',L.c1);set('t_mb',L.mb);set('t_add',L.add);set('t_rg',L.rg);
+  set('t_note',L.note);set('t_ratio',L.ratio);set('p_pp',L.pp_new);set('p_rg',L.rg_s);set('p_mb',L.mb);set('p_add',L.add);
+  set('t_c2',L.c2);set('t_ma',L.ma);set('t_mb2',L.mb2);set('t_tl',L.tl);set('t_ml',L.ml);set('t_reset',L.reset);
+  set('t_hero',L.hero);set('t_c3',L.c3);set('r_ppt',L.ppt);set('r_ppn',L.ppn);set('r_rg',L.rgr);set('r_mb',L.mb);set('r_add',L.add);
+  set('r_tot',L.tot);set('t_c4',L.c4);set('th1',L.th[0]);set('th2',L.th[1]);set('th3',L.th[2]);set('tf1',L.sum);
+  set('t_copy',L.copy);set('t_c5',L.c5);
+  $('total').placeholder=L.ph1; $('main').placeholder=L.ph2;
+  calc();
 }
 
-/* ═══════════════════════════════════════
-   CALCULATOR LOGIC
-═══════════════════════════════════════ */
-function switchMode(mode) {
-    activeMode = mode;
-    document.getElementById('input_total').style.display = mode === 'total' ? 'block' : 'none';
-    document.getElementById('input_main').style.display  = mode === 'main'  ? 'block' : 'none';
-    document.getElementById('tab_total').classList.toggle('active', mode === 'total');
-    document.getElementById('tab_main').classList.toggle('active',  mode === 'main');
-    calculate(mode);
+/* mode */
+function setMode(m){
+  mode=m;
+  $('m_total').classList.toggle('on',m==='total'); $('m_main').classList.toggle('on',m==='main');
+  $('f_total').style.display=m==='total'?'block':'none';
+  $('f_main').style.display=m==='main'?'block':'none';
+  calc();
+}
+function quick(v){ $(mode==='total'?'total':'main').value=v; calc(); }
+function resetAll(){ $('total').value='';$('main').value='';calc(); }
+
+/* number helpers */
+const num=id=>{const v=parseFloat($(id).value);return isFinite(v)&&v>0?v:0};
+const r2=x=>Math.round(x*100)/100;
+function fmt(w){ if(!w)return {v:'—',u:''}; if(w<1)return {v:Math.round(w*1000).toString(),u:'g'}; return {v:w.toFixed(2),u:'kg'}; }
+function putVal(id,w){const f=fmt(w);$(id).innerHTML=f.v+(f.u?`<small>${f.u}</small>`:'');}
+
+/* main calc */
+function calc(){
+  const L=LANG[lang];
+  let mb=num('mb'), add=num('add'), rg=num('rg');
+  const warn=$('warn'); let msg='';
+  if(mb+add>100){ msg=L.warn1; }
+  const ppMain=Math.max(0,100-mb-add);
+  const rgA=Math.min(rg,ppMain);
+  if(!msg && rg>ppMain) msg=L.warn2+ppMain.toFixed(1)+'%';
+  warn.textContent=msg; warn.classList.toggle('show',!!msg);
+  const ppNew=ppMain-rgA;
+
+  // bar
+  const segs=[['b_pp',ppNew,L.pp_new],['b_rg',rgA,L.rg_s],['b_mb',mb,'MB'],['b_add',add,lang==='zh'?'ADD':'PG']];
+  segs.forEach(([id,p,lb])=>{const e=$(id);e.style.flex=(p||0.0001)+' 1 0%';e.firstChild.textContent=p>8?`${lb} ${p.toFixed(1)}%`:'';});
+  set('lg_pp',ppNew.toFixed(1)+'%');set('lg_rg',rgA.toFixed(1)+'%');set('lg_mb',mb.toFixed(1)+'%');set('lg_add',add.toFixed(1)+'%');
+
+  // weights
+  let T=0,M=0;
+  if(mode==='main'){ M=num('main'); T=ppMain>0?M/(ppMain/100):0; $('total').value=T?r2(T):''; }
+  else { T=num('total'); M=T*ppMain/100; $('main').value=M?r2(M):''; }
+  const W={rg:T*rgA/100, mb:T*mb/100, add:T*add/100}; W.ppn=M-W.rg;
+
+  set('pc_ppt',ppMain.toFixed(1)+' %');set('pc_ppn',ppNew.toFixed(1)+' %');set('pc_rg',rgA.toFixed(1)+' %');
+  set('pc_mb',mb.toFixed(1)+' %');set('pc_add',add.toFixed(1)+' %');
+  putVal('v_ppt',M);putVal('v_ppn',W.ppn);putVal('v_rg',W.rg);putVal('v_mb',W.mb);putVal('v_add',W.add);putVal('v_tot',T);
+  const ft=fmt(T); $('h_total').innerHTML=ft.v+`<em>${ft.u||'kg'}</em>`;
+  set('h_tag',(ppMain+mb+add>100.0001?'>100':'100')+' %');
+
+  // table
+  const rows=[[L.pp_new,ppNew,W.ppn,'--pp'],[L.rg_s,rgA,W.rg,'--rg'],[L.mb,mb,W.mb,'--mb'],[L.add,add,W.add,'--add']];
+  $('tb').innerHTML=rows.map(([n,p,w,c])=>`<tr><td><span class="chip" style="background:var(${c})"></span>${n}</td><td class="n">${p.toFixed(1)}%</td><td class="n">${T?w.toFixed(2):'—'}</td></tr>`).join('');
+  set('tf3',T?T.toFixed(2):'—');
+  last={rows,T};
+
+  // formulas with live example
+  const ex=[
+    `= 100 − ${mb} − ${add} = ${ppMain.toFixed(1)}%`,
+    `= ${ppMain.toFixed(1)} − ${rgA.toFixed(1)} = ${ppNew.toFixed(1)}%`,
+    T?`${L.mb}: ${r2(T)} × ${mb}% = ${W.mb.toFixed(2)} kg`:'',
+    M&&ppMain?`${r2(M)} ÷ ${ppMain.toFixed(1)}% = ${T.toFixed(2)} kg`:''
+  ];
+  $('fx').innerHTML=L.fx.map(([t,f],i)=>`<div>${t}<code>${f}</code>${ex[i]?`<div class="eg">${ex[i]}</div>`:''}</div>`).join('');
 }
 
-function formatWeight(w) {
-    if (isNaN(w) || w === 0) return { val: '—', unit: 'kg' };
-    if (w < 1) return { val: (w * 1000).toFixed(0), unit: 'g' };
-    return { val: w.toFixed(2), unit: 'kg' };
+function copyTable(){
+  if(!last)return; const L=LANG[lang];
+  const txt=[L.th.join('\t'),...last.rows.map(([n,p,w])=>`${n}\t${p.toFixed(1)}%\t${last.T?w.toFixed(2):''}`),`${L.sum}\t100.0%\t${last.T?last.T.toFixed(2):''}`].join('\n');
+  const done=()=>{set('t_copy',L.copied);setTimeout(()=>set('t_copy',L.copy),1500)};
+  if(navigator.clipboard)navigator.clipboard.writeText(txt).then(done).catch(()=>{});
 }
 
-function setResult(idVal, idUnit, w) {
-    const f = formatWeight(w);
-    document.getElementById(idVal).textContent  = f.val;
-    document.getElementById(idUnit).textContent = f.unit;
-}
-
-function calculate(mode) {
-    if (mode && mode !== currentLang) activeMode = mode;
-
-    const mb_p   = parseFloat(document.getElementById('mb_ratio').value)  || 0;
-    const add_p  = parseFloat(document.getElementById('add_ratio').value) || 0;
-    const rg_p   = parseFloat(document.getElementById('rg_ratio').value)  || 0;
-    const pp_main_p   = Math.max(0, 100 - mb_p - add_p);
-    const rg_actual_p = Math.min(rg_p, pp_main_p);
-    const pp_new_p    = pp_main_p - rg_actual_p;
-
-    // Bar
-    document.getElementById('bar_pp').style.flex  = pp_new_p    || 0.001;
-    document.getElementById('bar_rg').style.flex  = rg_actual_p || 0.001;
-    document.getElementById('bar_mb').style.flex  = mb_p        || 0.001;
-    document.getElementById('bar_add').style.flex = add_p       || 0.001;
-
-    const L = LANG[currentLang];
-    const thresh = 7;
-    document.getElementById('bar_pp_lbl').textContent  = pp_new_p    > thresh ? `${L.bar_pp} ${pp_new_p.toFixed(1)}%`    : '';
-    document.getElementById('bar_rg_lbl').textContent  = rg_actual_p > thresh ? `${L.bar_rg} ${rg_actual_p.toFixed(1)}%` : '';
-    document.getElementById('bar_mb_lbl').textContent  = mb_p        > thresh ? `${L.bar_mb} ${mb_p.toFixed(1)}%`        : '';
-    document.getElementById('bar_add_lbl').textContent = add_p       > thresh ? `${L.bar_add} ${add_p.toFixed(1)}%`      : '';
-
-    document.getElementById('leg_pp').textContent  = pp_new_p.toFixed(1)    + '%';
-    document.getElementById('leg_rg').textContent  = rg_actual_p.toFixed(1) + '%';
-    document.getElementById('leg_mb').textContent  = mb_p.toFixed(1)        + '%';
-    document.getElementById('leg_add').textContent = add_p.toFixed(1)       + '%';
-
-    let totalW = 0, mainW = 0;
-    if (activeMode === 'main') {
-        mainW  = parseFloat(document.getElementById('main_weight').value) || 0;
-        totalW = pp_main_p > 0 ? mainW / (pp_main_p / 100) : 0;
-        const el = document.getElementById('total_weight');
-        if (el) el.value = totalW > 0 ? totalW.toFixed(2) : '';
-    } else {
-        totalW = parseFloat(document.getElementById('total_weight').value) || 0;
-        mainW  = totalW * (pp_main_p / 100);
-        const el = document.getElementById('main_weight');
-        if (el) el.value = mainW > 0 ? mainW.toFixed(2) : '';
-    }
-
-    const rgW  = totalW * (rg_actual_p / 100);
-    const ppW  = mainW - rgW;
-    const mbW  = totalW * (mb_p  / 100);
-    const addW = totalW * (add_p / 100);
-
-    document.getElementById('pp_total_pct').textContent = pp_main_p.toFixed(1)    + ' %';
-    document.getElementById('pp_new_pct').textContent   = pp_new_p.toFixed(1)     + ' %';
-    document.getElementById('rg_pct').textContent       = rg_actual_p.toFixed(1)  + ' %';
-    document.getElementById('mb_pct').textContent       = mb_p.toFixed(1)         + ' %';
-    document.getElementById('add_pct').textContent      = add_p.toFixed(1)        + ' %';
-
-    setResult('pp_total_val', 'pp_total_unit', mainW);
-    setResult('pp_new_val',   'pp_new_unit',   ppW);
-    setResult('rg_val',       'rg_unit',       rgW);
-    setResult('mb_val',       'mb_unit',       mbW);
-    setResult('add_val',      'add_unit',      addW);
-    document.getElementById('total_val').textContent = formatWeight(totalW).val;
-}
-
-calculate('total');
+['mb','add','rg','total','main'].forEach(id=>$(id).addEventListener('input',calc));
+calc();
 </script>
 </body>
 </html>
